@@ -34,6 +34,8 @@ class Store:
     def edit(self, module):
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            # 领域模块可能由首个写入动作惰性创建，先保证容器存在再读快照。
+            db.execute("INSERT OR IGNORE INTO modules VALUES (?,?)", (module, "[]"))
             records = self.read(db, module)
             token = self.active.set((db, module, records))
             try:
@@ -44,6 +46,25 @@ class Store:
                 )
             finally:
                 self.active.reset(token)
+
+    def put_rows(self, module, rows):
+        """在当前写事务内保存另一个模块的快照；覆盖核算与补测回执同事务落库。"""
+        active = self.active.get()
+        if active:
+            db, current, current_rows = active
+            if module == current:
+                current_rows[:] = rows
+                return
+            db.execute(
+                "INSERT OR REPLACE INTO modules VALUES (?,?)",
+                (module, json.dumps(rows, ensure_ascii=False)),
+            )
+            return
+        with closing(self.connect()) as db, db:
+            db.execute(
+                "INSERT OR REPLACE INTO modules VALUES (?,?)",
+                (module, json.dumps(rows, ensure_ascii=False)),
+            )
 
     @staticmethod
     def read(db, module):

@@ -22,6 +22,50 @@
       </article>
     </div>
 
+    <div
+      v-if="meta.key === 'roughness' || meta.key === 'grade'"
+      class="coverage-panel"
+      data-testid="coverage-panel"
+    >
+      <form class="filter-bar" @submit.prevent="loadCoverage">
+        <label class="filter-item">
+          <span>路段编号</span>
+          <input v-model="coverageQuery['路段编号']" data-testid="coverage-segment" placeholder="如 K7" />
+        </label>
+        <label class="filter-item">
+          <span>方向</span>
+          <input v-model="coverageQuery['方向']" data-testid="coverage-direction" placeholder="如 东行" />
+        </label>
+        <button class="btn" data-testid="coverage-query" type="submit">核算有效覆盖</button>
+      </form>
+      <p v-if="coverageError" class="error-text">{{ coverageError }}</p>
+      <template v-if="coverage">
+        <p class="coverage-summary" data-testid="coverage-summary">
+          {{ coverage['路段编号'] }} {{ coverage['方向'] }}：应测 {{ coverage['应测长度'] }} 米，
+          有效连续覆盖 {{ coverage['有效覆盖长度'] }} 米，缺口 {{ coverage['缺口长度'] }} 米；
+          {{ coverage['连续覆盖'] ? '连续覆盖达标' : '仍有缺段' }}
+          <span v-if="coverage['补测回执编号']">
+            （回执 {{ coverage['补测回执编号'] }} {{ coverage['回执状态'] }}）
+          </span>
+        </p>
+        <p v-if="coverage['签字要求']" class="coverage-hint">{{ coverage['签字要求'] }}</p>
+        <table class="data-table coverage-table">
+          <thead><tr><th>缺口起点</th><th>缺口终点</th><th>缺口长度（米）</th><th>补测入口</th></tr></thead>
+          <tbody>
+            <tr v-for="gap in coverage['缺口区间']" :key="String(gap['起点']) + String(gap['终点'])">
+              <td>{{ gap['起点'] }}</td>
+              <td>{{ gap['终点'] }}</td>
+              <td>{{ gap['长度'] }}</td>
+              <td>按本次办理续派补测</td>
+            </tr>
+            <tr v-if="!coverage['缺口区间'].length">
+              <td colspan="4" class="empty-state">应测路段已连续覆盖</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+    </div>
+
     <p class="status-legend">
       <span v-for="item in statusSummary" :key="item.status" class="legend-item">
         {{ item.status }}：{{ item.count }}
@@ -99,11 +143,12 @@ import { computed, onMounted, ref } from 'vue'
 import {
   createEntry,
   downloadEntries,
+  fetchCoverage,
   listEntries,
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import type { CoverageReport, EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +160,23 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const coverageQuery = ref<Record<string, string>>({ 路段编号: '', 方向: '东行' })
+const coverage = ref<CoverageReport | null>(null)
+const coverageError = ref('')
+
+async function loadCoverage() {
+  coverageError.value = ''
+  try {
+    coverage.value = await fetchCoverage(
+      meta.key === 'grade' ? 'grade' : 'roughness',
+      coverageQuery.value['路段编号'],
+      coverageQuery.value['方向'],
+    )
+  } catch (error) {
+    coverage.value = null
+    coverageError.value = error instanceof Error ? error.message : '覆盖核算失败'
+  }
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },

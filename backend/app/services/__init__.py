@@ -22,6 +22,8 @@ from app.services.bridge import BridgeService
 from app.services.climate import ClimateService
 from app.services.accept import AcceptService
 from app.services.budget import BudgetService
+from app.services.survey_receipt import SurveyReceiptService
+from app.services.survey_review import SurveyReviewService
 
 SERVICES: dict[str, BaseModuleService] = {
     "segment": SegmentService(),
@@ -44,6 +46,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "climate": ClimateService(),
     "accept": AcceptService(),
     "budget": BudgetService(),
+    "survey_receipt": SurveyReceiptService(),
+    "survey_review": SurveyReviewService(),
 }
 
 

@@ -33,6 +33,27 @@ export type ActionResult = {
   message: string
 }
 
+export type CoverageSpan = {
+  起点: string
+  终点: string
+  长度: number
+}
+
+export type CoverageReport = {
+  路段编号: string
+  方向: string
+  应测长度: number
+  有效覆盖长度: number
+  缺口长度: number
+  缺口区间: CoverageSpan[]
+  连续覆盖: boolean
+  可签字: boolean
+  补测回执编号?: string
+  回执状态?: string
+  签字要求?: string
+  [key: string]: unknown
+}
+
 export type OverviewResult = {
   cards: { label: string; value: number }[]
   modules: { name: string; created: number; pending: number; abnormal: number }[]

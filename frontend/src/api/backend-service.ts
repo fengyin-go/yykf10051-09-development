@@ -1,6 +1,6 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, CoverageReport, EntryRow, OverviewResult, PageResult } from '@/data/types'
 
 export { moduleMeta }
 
@@ -67,4 +67,17 @@ export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
+}
+
+export async function fetchCoverage(
+  key: 'roughness' | 'grade',
+  segmentId: string,
+  direction = '',
+): Promise<CoverageReport> {
+  const query = new URLSearchParams({ segment_id: segmentId })
+  if (direction) query.set('direction', direction)
+  const path = key === 'grade' ? '/api/grade/precheck' : '/api/roughness/coverage'
+  const response = await request(`${path}?${query}`)
+  if (!response.ok) throw new Error(`覆盖核算失败（${response.status}）`)
+  return (await response.json()) as CoverageReport
 }
